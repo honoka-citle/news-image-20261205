@@ -1,5 +1,6 @@
 // News-image entry: Saturday 5 December 2026 (news-image-20261205).
-// Morning front page, drawn up front and shipped as entry.png.
+// Evening front page, revised after the European and US daytime news
+// and shipped as entry.png.
 // The picture is a 1024x1024 newspaper front page for 5 December 2026:
 // 45 stories with sources and statuses in eight regional sections, a UTC
 // timeline strip, a dotted world map and a date check that names the day.
