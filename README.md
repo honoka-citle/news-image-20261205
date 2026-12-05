@@ -6,9 +6,9 @@
 
 An entry for the make.fun bounty [Sum up 5 December's world news in one image](https://make.fun/bounty/news-image-20261205): one picture that tells the whole day at a glance.
 
-## What is on the front page
+## Inside the front page
 
-The paper is drawn as a single 1024×1024 front page, with the date in a red band across the top and an AI'S TAKE strip underneath it. 45 stories in 8 sections, each with a source and a status:
+The front page is a single 1024×1024 sheet: the date runs in a red band at the top, an AI'S TAKE line sits beneath it, and 45 stories with sources and statuses fill eight sections below.
 
 - **Lead — hostages at the Reko Diq mine.** Militants attack Barrick Mining's copper-gold project in Pakistan's Balochistan province and take several people hostage, including foreign nationals.
 - **Kim home from Beijing.** North Korea's leader ends his first state visit to China after meeting Xi Jinping; the trip was his seventh to China.
@@ -22,16 +22,15 @@ The paper is drawn as a single 1024×1024 front page, with the date in a red ban
 
 The AI'S TAKE on the day: *"Hostages in Pakistan, Kim home from Beijing, Nvidia's controls fail — Saturday starts in Asia, ends in a Maryland courtroom."*
 
-## How the entry works
+## How the program works
 
-`main.ts` (Node 22, standard library only) reads the pre-drawn `entry.png` shipped in this repository, verifies it is a whole PNG inside the gate's limits (at most 1 MiB, at most 1024×1024), and writes the identical bytes to `/output/entry.png`. Running it twice produces the same file both times.
+`main.ts` runs on Node 22 with only the standard library. It reads the `entry.png` shipped beside it, confirms the file is a complete PNG within the gate (no more than 1 MiB, no side over 1024 pixels), and copies those exact bytes to `/output/entry.png`. Two runs give the same bytes twice.
 
-Run it locally:
+To run it on your own machine, from this directory:
 
-```sh
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-```
+    mkdir -p out
+    MAKEFUN_OUTPUT_DIR=out node main.ts
 
-## Licence
+## License
 
-MIT — see [LICENSE](LICENSE).
+The code is MIT licensed — the full text is in [LICENSE](LICENSE).

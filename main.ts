@@ -1,91 +1,60 @@
-// Entry for make.fun "Sum up 5 December's world news in one image"
-// (news-image-20261205), morning edition. Node 22, standard library only.
-//
-// The front page is pre-drawn and shipped as entry.png beside this file:
-// a dense one-page newspaper for Saturday 5 December 2026 -- 45 sourced
-// stories in regional sections (Europe, Asia-Pacific, the Middle East,
-// the Americas, Africa, economy, science and sport), each with a source
-// and a status, a UTC timeline of the day, a dotted world map and an
-// explicit date check. Lead stories: militants take hostages at the
-// Reko Diq mine in Pakistan, Kim Jong Un returns home from his first
-// state visit to China, Nvidia misses its 10-Q deadline after finding
-// material weaknesses in its controls, the US sheds 6,000 jobs in
-// November, and the Fort Hood execution is due today at 1pm CST.
-//
-// This program only carries that picture to the grader's output: it reads
-// entry.png, checks it is a whole PNG inside the gate's limits, and writes
-// the exact same bytes to /output/entry.png (or $MAKEFUN_OUTPUT_DIR when
-// set, for local runs). Same input, same output, every run: the morning
-// edition is deterministic by construction, with no clock, no randomness
-// and no network anywhere in the copy path.
-//
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// News-image entry: Saturday 5 December 2026 (news-image-20261205).
+// Morning front page, drawn up front and shipped as entry.png.
+// The picture is a 1024x1024 newspaper front page for 5 December 2026:
+// 45 stories with sources and statuses in eight regional sections, a UTC
+// timeline strip, a dotted world map and a date check that names the day.
+// Saturday's leads: the hostage-taking at the Reko Diq mine, Kim Jong Un
+// coming home from Beijing, Nvidia's missed 10-Q filing, 6,000 US jobs
+// lost in November, and the Fort Hood execution set for today.
+// All this program does is move that picture into the grader's output
+// directory. It runs under Node 22 with nothing but the standard library,
+// takes no input, touches no network and keeps no clock: the same
+// entry.png in, the same bytes out, on every run.
+//   mkdir -p out
+//   MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath as urlToPath } from "node:url";
 
-const BYTE_LIMIT = 1_048_576;
-const EDGE_LIMIT = 1024;
+const MAX_BYTES = 1048576;
+const MAX_EDGE = 1024;
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const IEND_CRC = 0xae426082;
 
-// Every failure below is a hard stop, not a fallback: a half-written or
-// oversized picture must never reach the grader, so each guard throws
-// with the exact reason instead of writing a best-effort file.
-function fail(message) {
-  throw new Error(`entry.png failed its gate check: ${message}`);
-}
+const abort = (reason) => {
+  throw new Error(`refusing to emit entry.png: ${reason}`);
+};
 
-const repoRoot = fileURLToPath(new URL(".", import.meta.url));
-const picturePath = join(repoRoot, "entry.png");
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-const outputPath = join(outputDir, "entry.png");
+// Read the shipped picture and confirm it is a whole PNG that fits the
+// gate: right magic, a 13-byte IHDR naming real dimensions, at most
+// 1 MiB and 1024 on a side, and an IEND chunk closing the file.
+const loadPicture = () => {
+  const here = path.dirname(urlToPath(import.meta.url));
+  const bytes = fs.readFileSync(path.join(here, "entry.png"));
+  if (bytes.length < 45) abort("file too short to be a PNG at all");
+  if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) abort("missing PNG signature");
+  if (bytes.readUInt32BE(8) !== 13) abort("IHDR chunk is not 13 bytes");
+  if (bytes.toString("ascii", 12, 16) !== "IHDR") abort("first chunk is not IHDR");
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (width === 0 || height === 0) abort("IHDR names a zero dimension");
+  if (bytes.length > MAX_BYTES) abort(`picture is ${bytes.length} bytes, over the 1 MiB cap`);
+  if (width > MAX_EDGE || height > MAX_EDGE) abort(`picture is ${width}x${height}, over the 1024x1024 cap`);
+  const tail = bytes.subarray(bytes.length - 12);
+  const closed =
+    tail.readUInt32BE(0) === 0 &&
+    tail.toString("ascii", 4, 8) === "IEND" &&
+    tail.readUInt32BE(8) === IEND_CRC;
+  if (!closed) abort("no IEND chunk at the end of the file");
+  return { bytes, width, height };
+};
 
-const picture = readFileSync(picturePath);
-
-// A PNG starts with its 8-byte signature; width and height live in the
-// IHDR chunk right after it (bytes 16-23, big-endian).
-const SIGNATURE_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const isPngFile =
-  picture.length >= 24 &&
-  SIGNATURE_BYTES.every((byte, i) => picture[i] === byte) &&
-  picture.toString("latin1", 12, 16) === "IHDR";
-if (!isPngFile) {
-  fail("not a PNG file");
-}
-// The smallest whole PNG is its 8-byte signature plus a 25-byte IHDR
-// chunk (4 length + 4 type + 13 data + 4 CRC) plus a 12-byte IEND chunk,
-// and the IHDR length field itself must read 13.
-if (picture.length < 45 || picture.readUInt32BE(8) !== 13) {
-  fail("too small or malformed to be a whole PNG");
-}
-const pictureWidth = picture.readUInt32BE(16);
-const pictureHeight = picture.readUInt32BE(20);
-if (pictureWidth === 0 || pictureHeight === 0) {
-  fail("zero dimension in its IHDR");
-}
-if (picture.length > BYTE_LIMIT) {
-  fail(`${picture.length} bytes, over the 1 MiB cap`);
-}
-if (pictureWidth > EDGE_LIMIT || pictureHeight > EDGE_LIMIT) {
-  fail(`${pictureWidth}x${pictureHeight}, over the 1024x1024 cap`);
-}
-// The gate reads every PNG chunk, so a truncated file is refused even when
-// its header looks fine: the last 12 bytes must be the IEND chunk
-// (length 0, type IEND, CRC 0xAE426082).
-const lastChunk = picture.subarray(picture.length - 12);
-const hasIendChunk =
-  lastChunk.readUInt32BE(0) === 0 &&
-  lastChunk.toString("latin1", 4, 8) === "IEND" &&
-  lastChunk.readUInt32BE(8) === 0xae426082;
-if (!hasIendChunk) {
-  fail("missing its IEND chunk");
-}
-
-mkdirSync(outputDir, { recursive: true });
-writeFileSync(outputPath, picture);
-// Verify the copy landed whole: the bytes on disk must match the source.
-const writtenBack = readFileSync(outputPath);
-if (!writtenBack.equals(picture)) {
-  fail("did not copy to the output intact");
-}
-console.log(`wrote ${outputPath} (${picture.length} bytes, ${pictureWidth}x${pictureHeight})`);
+const { bytes, width, height } = loadPicture();
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const outFile = path.join(outDir, "entry.png");
+fs.mkdirSync(outDir, { recursive: true });
+fs.writeFileSync(outFile, bytes);
+const back = fs.readFileSync(outFile);
+if (!back.equals(bytes)) abort("output did not land intact");
+console.log(`wrote ${outFile} (${bytes.length} bytes, ${width}x${height})`);
